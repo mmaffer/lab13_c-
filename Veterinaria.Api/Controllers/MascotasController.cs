@@ -1,12 +1,15 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Veterinaria.Entidades.Dtos;
 using Veterinaria.Negocio.Excepciones;
+using Veterinaria.Negocio.Seguridad;
 using Veterinaria.Negocio.Servicios;
 
 namespace Veterinaria.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize] // consultar: cualquier usuario autenticado
 public class MascotasController : ControllerBase
 {
     private readonly IMascotaServicio _servicio;
@@ -44,6 +47,7 @@ public class MascotasController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = Roles.Recepcionista)]
     [ProducesResponseType<MascotaDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -61,6 +65,7 @@ public class MascotasController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = Roles.Recepcionista + "," + Roles.Veterinario)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -84,6 +89,7 @@ public class MascotasController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = Roles.Veterinario)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Eliminar(int id)

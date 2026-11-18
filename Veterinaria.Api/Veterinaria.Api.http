@@ -1,27 +1,194 @@
 @host = http://localhost:5080
 
+# ==========================================================================================
+# S14 - Autenticacion JWT. Ejecuta primero los tres "login" de abajo: las variables
+# tokenAsistente, tokenRecepcion y tokenVeterinario toman el token de cada respuesta.
+# Usuarios de prueba (db/usuarios.sql):
+#   asistente@veterinaria.pe   / Asistente2026!    -> rol Asistente
+#   recepcion@veterinaria.pe   / Recepcion2026!    -> rol Recepcionista
+#   veterinario@veterinaria.pe / Veterinario2026!  -> rol Veterinario
+# ==========================================================================================
+
+### ===== AUTH =====
+
+### 200 - Login Asistente
+# @name loginAsistente
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "correo": "asistente@veterinaria.pe",
+  "clave": "Asistente2026!"
+}
+
+### 200 - Login Recepcionista
+# @name loginRecepcion
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "correo": "recepcion@veterinaria.pe",
+  "clave": "Recepcion2026!"
+}
+
+### 200 - Login Veterinario
+# @name loginVeterinario
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "correo": "veterinario@veterinaria.pe",
+  "clave": "Veterinario2026!"
+}
+
+@tokenAsistente = {{loginAsistente.response.body.$.token}}
+@tokenRecepcion = {{loginRecepcion.response.body.$.token}}
+@tokenVeterinario = {{loginVeterinario.response.body.$.token}}
+
+### 401 - Login con clave incorrecta
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "correo": "recepcion@veterinaria.pe",
+  "clave": "ClaveEquivocada1"
+}
+
+### 401 - Login con correo inexistente (misma respuesta que la clave incorrecta)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "correo": "nadie@veterinaria.pe",
+  "clave": "Recepcion2026!"
+}
+
+### 400 - Login con datos invalidos
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "correo": "no-es-correo"
+}
+
+### 201 - Registro (el servidor asigna el rol Asistente; cambia el correo si lo repites)
+POST {{host}}/api/auth/registro
+Content-Type: application/json
+
+{
+  "correo": "nuevo.asistente@veterinaria.pe",
+  "clave": "NuevoUsuario2026!"
+}
+
+### 201 - Registro intentando mandar "rol": el campo se ignora, igual queda como Asistente
+POST {{host}}/api/auth/registro
+Content-Type: application/json
+
+{
+  "correo": "intruso@veterinaria.pe",
+  "clave": "QuieroSerVet2026!",
+  "rol": "Veterinario"
+}
+
+### 409 - Registro con correo repetido
+POST {{host}}/api/auth/registro
+Content-Type: application/json
+
+{
+  "correo": "recepcion@veterinaria.pe",
+  "clave": "OtraClave2026!"
+}
+
+### 400 - Registro con clave corta
+POST {{host}}/api/auth/registro
+Content-Type: application/json
+
+{
+  "correo": "corto@veterinaria.pe",
+  "clave": "123"
+}
+
+### 200 - Perfil (claims del token)
+GET {{host}}/api/auth/perfil
+Authorization: Bearer {{tokenVeterinario}}
+
+### 401 - Perfil sin token
+GET {{host}}/api/auth/perfil
+
+### 401 - Perfil con token alterado (firma invalida)
+GET {{host}}/api/auth/perfil
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwiZW1haWwiOiJ4QHguY29tIiwicm9sIjoiVmV0ZXJpbmFyaW8ifQ.firmaFalsa
+
+
+### ===== SEGURIDAD POR ROL (401 / 403) =====
+
+### 401 - Listar propietarios sin token
+GET {{host}}/api/propietarios
+
+### 403 - Asistente intenta crear un propietario (solo Recepcionista)
+POST {{host}}/api/propietarios
+Authorization: Bearer {{tokenAsistente}}
+Content-Type: application/json
+
+{
+  "nombres": "Prueba",
+  "apellidos": "Sin Permiso",
+  "documento": "40000001"
+}
+
+### 403 - Veterinario intenta eliminar un propietario (solo Recepcionista)
+DELETE {{host}}/api/propietarios/5
+Authorization: Bearer {{tokenVeterinario}}
+
+### 403 - Recepcionista intenta eliminar una mascota (solo Veterinario)
+DELETE {{host}}/api/mascotas/9
+Authorization: Bearer {{tokenRecepcion}}
+
+### 403 - Asistente intenta actualizar una mascota (Recepcionista o Veterinario)
+PUT {{host}}/api/mascotas/1
+Authorization: Bearer {{tokenAsistente}}
+Content-Type: application/json
+
+{
+  "nombre": "Firulais",
+  "especie": "Perro",
+  "sexo": "M",
+  "activo": true,
+  "idPropietario": 1
+}
+
+
+### ===== CRUD S13 CON TOKEN (GET: Asistente; escribir propietarios y crear mascotas: Recepcionista; PUT/DELETE mascotas: Veterinario) =====
+
 ### ===== PROPIETARIOS =====
 
 ### 200 - Listar propietarios
 GET {{host}}/api/propietarios
+Authorization: Bearer {{tokenAsistente}}
 
 ### 200 - Listar con filtros (query string)
 GET {{host}}/api/propietarios?nombre=ramirez&conMascotas=true
+Authorization: Bearer {{tokenAsistente}}
 
 ### 200 - Obtener por id
 GET {{host}}/api/propietarios/1
+Authorization: Bearer {{tokenAsistente}}
 
 ### 200 - Ruta anidada: mascotas del propietario 1
 GET {{host}}/api/propietarios/1/mascotas
+Authorization: Bearer {{tokenAsistente}}
 
 ### 404 - Propietario inexistente
 GET {{host}}/api/propietarios/9999
+Authorization: Bearer {{tokenAsistente}}
 
 ### 404 - Mascotas de un propietario inexistente
 GET {{host}}/api/propietarios/9999/mascotas
+Authorization: Bearer {{tokenAsistente}}
 
 ### 201 - Crear propietario
 POST {{host}}/api/propietarios
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -35,6 +202,7 @@ Content-Type: application/json
 
 ### 400 - Datos invalidos (sin nombres, documento corto, email malo)
 POST {{host}}/api/propietarios
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -45,6 +213,7 @@ Content-Type: application/json
 
 ### 409 - Documento duplicado (ya existe 45871236)
 POST {{host}}/api/propietarios
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -55,6 +224,7 @@ Content-Type: application/json
 
 ### 204 - Actualizar propietario
 PUT {{host}}/api/propietarios/2
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -67,6 +237,7 @@ Content-Type: application/json
 
 ### 404 - Actualizar propietario inexistente
 PUT {{host}}/api/propietarios/9999
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -76,6 +247,7 @@ Content-Type: application/json
 
 ### 400 - Actualizar con datos invalidos
 PUT {{host}}/api/propietarios/2
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -85,30 +257,38 @@ Content-Type: application/json
 
 ### 409 - Eliminar propietario que tiene mascotas
 DELETE {{host}}/api/propietarios/1
+Authorization: Bearer {{tokenRecepcion}}
 
 ### 204 - Eliminar propietario sin mascotas (Rosa, id 5). Repetirlo despues da 404.
 DELETE {{host}}/api/propietarios/5
+Authorization: Bearer {{tokenRecepcion}}
 
 ### 404 - Eliminar propietario inexistente
 DELETE {{host}}/api/propietarios/9999
+Authorization: Bearer {{tokenRecepcion}}
 
 
 ### ===== MASCOTAS =====
 
 ### 200 - Listar mascotas
 GET {{host}}/api/mascotas
+Authorization: Bearer {{tokenAsistente}}
 
 ### 200 - Listar con filtros (especie, nombre, propietario, activo)
 GET {{host}}/api/mascotas?especie=perro&idPropietario=1&activo=true
+Authorization: Bearer {{tokenAsistente}}
 
 ### 200 - Obtener mascota por id
 GET {{host}}/api/mascotas/1
+Authorization: Bearer {{tokenAsistente}}
 
 ### 404 - Mascota inexistente
 GET {{host}}/api/mascotas/9999
+Authorization: Bearer {{tokenAsistente}}
 
 ### 201 - Crear mascota
 POST {{host}}/api/mascotas
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -124,6 +304,7 @@ Content-Type: application/json
 
 ### 400 - Datos invalidos (sexo 'X', peso negativo, sin nombre)
 POST {{host}}/api/mascotas
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -135,6 +316,7 @@ Content-Type: application/json
 
 ### 409 - Microchip duplicado (ya lo usa Firulais)
 POST {{host}}/api/mascotas
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -147,6 +329,7 @@ Content-Type: application/json
 
 ### 409 - Propietario inexistente
 POST {{host}}/api/mascotas
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -158,6 +341,7 @@ Content-Type: application/json
 
 ### 409 - Fecha de nacimiento en el futuro
 POST {{host}}/api/mascotas
+Authorization: Bearer {{tokenRecepcion}}
 Content-Type: application/json
 
 {
@@ -170,6 +354,7 @@ Content-Type: application/json
 
 ### 204 - Actualizar mascota
 PUT {{host}}/api/mascotas/1
+Authorization: Bearer {{tokenVeterinario}}
 Content-Type: application/json
 
 {
@@ -186,6 +371,7 @@ Content-Type: application/json
 
 ### 404 - Actualizar mascota inexistente
 PUT {{host}}/api/mascotas/9999
+Authorization: Bearer {{tokenVeterinario}}
 Content-Type: application/json
 
 {
@@ -198,6 +384,7 @@ Content-Type: application/json
 
 ### 409 - Actualizar con microchip de otra mascota (Mishi usa el de Rocky)
 PUT {{host}}/api/mascotas/2
+Authorization: Bearer {{tokenVeterinario}}
 Content-Type: application/json
 
 {
@@ -211,6 +398,8 @@ Content-Type: application/json
 
 ### 204 - Eliminar mascota (usa el id devuelto por el POST, ej. 11). Repetirlo da 404.
 DELETE {{host}}/api/mascotas/11
+Authorization: Bearer {{tokenVeterinario}}
 
 ### 404 - Eliminar mascota inexistente
 DELETE {{host}}/api/mascotas/9999
+Authorization: Bearer {{tokenVeterinario}}

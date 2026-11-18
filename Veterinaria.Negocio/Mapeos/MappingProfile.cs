@@ -42,5 +42,16 @@ public class MappingProfile : Profile
         CreateMap<MascotaActualizarDto, Mascota>()
             .ForMember(d => d.IdMascota, o => o.Ignore())
             .ForMember(d => d.IdPropietarioNavigation, o => o.Ignore());
+
+        // ---------- Usuario (S14) ----------
+        // Entidad -> DTO de lectura: nunca expone ClaveHash
+        CreateMap<Usuario, UsuarioDto>();
+
+        // DTO de registro -> Entidad nueva: la clave se hashea y el rol lo asigna el servicio
+        CreateMap<RegistroDto, Usuario>()
+            .ForMember(d => d.IdUsuario, o => o.Ignore())
+            .ForMember(d => d.ClaveHash, o => o.Ignore())
+            .ForMember(d => d.Rol, o => o.Ignore())
+            .ForMember(d => d.FechaRegistro, o => o.Ignore());
     }
 }

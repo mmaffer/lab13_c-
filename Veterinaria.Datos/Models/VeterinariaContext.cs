@@ -18,6 +18,8 @@ public partial class VeterinariaContext : DbContext
 
     public virtual DbSet<Propietario> Propietarios { get; set; }
 
+    public virtual DbSet<Usuario> Usuarios { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Mascota>(entity =>
@@ -97,6 +99,33 @@ public partial class VeterinariaContext : DbContext
             entity.Property(e => e.Telefono)
                 .HasMaxLength(20)
                 .HasColumnName("telefono");
+        });
+
+        modelBuilder.Entity<Usuario>(entity =>
+        {
+            entity.HasKey(e => e.IdUsuario).HasName("usuario_pkey");
+
+            entity.ToTable("usuario");
+
+            entity.HasIndex(e => e.Correo, "usuario_correo_key").IsUnique();
+
+            entity.Property(e => e.IdUsuario)
+                .UseIdentityAlwaysColumn()
+                .HasColumnName("id_usuario");
+            entity.Property(e => e.ClaveHash)
+                .HasMaxLength(100)
+                .HasColumnName("clave_hash");
+            entity.Property(e => e.Correo)
+                .HasMaxLength(100)
+                .HasColumnName("correo");
+            entity.Property(e => e.FechaRegistro)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("fecha_registro");
+            entity.Property(e => e.Rol)
+                .HasMaxLength(20)
+                .HasDefaultValueSql("'Asistente'::character varying")
+                .HasColumnName("rol");
         });
 
         OnModelCreatingPartial(modelBuilder);

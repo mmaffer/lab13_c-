@@ -56,3 +56,6 @@ INSERT INTO mascota (nombre, especie, raza, sexo, fecha_nacimiento, peso_kg, mic
  ('Max',      'Perro', 'Pastor Aleman',   'M', '2018-08-08', 34.00, '985112000000009', FALSE, 1),
  ('Kira',     'Gato',  'Mestizo',         'H', '2021-06-18',  4.50, NULL,              TRUE,  2);
 -- El propietario 5 (Rosa) queda sin mascotas a proposito: sirve para probar DELETE 204.
+
+-- ---------------- S14: usuarios y roles (autenticacion JWT) ----------------
+\ir usuarios.sql

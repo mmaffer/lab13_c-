@@ -1,4 +1,4 @@
-# Veterinaria API - Laboratorio S13 (API en capas con DTOs y AutoMapper)
+# Veterinaria API - Laboratorios S13 y S14 (API en capas con DTOs, AutoMapper y autenticacion JWT)
 
 Web API REST en capas con ASP.NET Core (.NET 10), Entity Framework Core 10 y PostgreSQL.
 La API solo expone DTOs; la conversion entidad <-> DTO se hace con AutoMapper.
@@ -45,11 +45,16 @@ Referencias en cadena: **Api -> Negocio -> Datos -> Entidades**. Los controlador
 ```powershell
 # 1) Crear la base de datos y los datos de ejemplo
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -h localhost -f db/veterinaria.sql
+#    Si la base de la S13 ya existe, solo agrega la tabla de usuarios:
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -h localhost -d veterinaria -f db/usuarios.sql
 
 # 2) Guardar la cadena de conexion fuera del repositorio (user-secrets)
 dotnet user-secrets set "ConnectionStrings:Veterinaria" "Host=localhost;Port=5432;Database=veterinaria;Username=postgres;Password=TU_CLAVE" --project Veterinaria.Api
 
-# 3) Restaurar, compilar y ejecutar
+# 3) S14: guardar la clave del JWT fuera del repositorio (minimo 32 caracteres; aqui 72 aleatorios)
+dotnet user-secrets set "Jwt:Clave" "$(New-Guid)$(New-Guid)" --project Veterinaria.Api
+
+# 4) Restaurar, compilar y ejecutar
 dotnet build
 dotnet run --project Veterinaria.Api --launch-profile http
 ```
@@ -108,3 +113,70 @@ campos generados), asi que un mapeo inverso automatico no se puede justificar.
   convierte en 409 Conflict.
 - PostgreSQL funciona igual de bien que SQL Server con EF Core: solo cambian el proveedor (Npgsql), la cadena de conexion
   y la sintaxis del script SQL.
+
+---
+
+# Laboratorio S14 - Autenticacion JWT y roles
+
+## 7. Roles del negocio
+
+El rol **lo decide el servidor**: todo registro nuevo queda como `Asistente` y solo un administrador de la base lo sube
+con un `UPDATE`. El rol viaja firmado dentro del token (claim `rol`).
+
+| Rol | Quien es | Que puede hacer |
+|---|---|---|
+| `Asistente` | Personal de apoyo / practicante (rol por defecto al registrarse) | Solo consultar propietarios y mascotas |
+| `Recepcionista` | Atiende el mostrador y la agenda | Registrar, actualizar y eliminar propietarios; registrar mascotas y actualizar sus datos |
+| `Veterinario` | Medico que atiende a las mascotas | Actualizar los datos clinicos de una mascota (peso, estado activo) y eliminar su ficha |
+
+Usuarios de prueba (`db/usuarios.sql`, la clave se guarda solo como hash BCrypt):
+
+| Correo | Clave de prueba | Rol |
+|---|---|---|
+| asistente@veterinaria.pe | Asistente2026! | Asistente |
+| recepcion@veterinaria.pe | Recepcion2026! | Recepcionista |
+| veterinario@veterinaria.pe | Veterinario2026! | Veterinario |
+
+## 8. Matriz de permisos
+
+Publico = no exige token. Autenticado = cualquier token valido. Rol = exige un rol concreto (`[Authorize(Roles = ...)]`).
+
+| Endpoint | Tipo | Sin token | Asistente | Recepcionista | Veterinario |
+|---|---|---|---|---|---|
+| POST /api/auth/registro | Publico | Si | Si | Si | Si |
+| POST /api/auth/login | Publico | Si | Si | Si | Si |
+| GET /api/auth/perfil | Autenticado | No (401) | Si | Si | Si |
+| GET /api/propietarios | Autenticado | No (401) | Si | Si | Si |
+| GET /api/propietarios/{id} | Autenticado | No (401) | Si | Si | Si |
+| GET /api/propietarios/{id}/mascotas | Autenticado | No (401) | Si | Si | Si |
+| POST /api/propietarios | Rol | No (401) | No (403) | Si | No (403) |
+| PUT /api/propietarios/{id} | Rol | No (401) | No (403) | Si | No (403) |
+| DELETE /api/propietarios/{id} | Rol | No (401) | No (403) | Si | No (403) |
+| GET /api/mascotas | Autenticado | No (401) | Si | Si | Si |
+| GET /api/mascotas/{id} | Autenticado | No (401) | Si | Si | Si |
+| POST /api/mascotas | Rol | No (401) | No (403) | Si | No (403) |
+| PUT /api/mascotas/{id} | Rol | No (401) | No (403) | Si | Si |
+| DELETE /api/mascotas/{id} | Rol | No (401) | No (403) | No (403) | Si |
+
+## 9. Como esta implementado (por capa)
+
+| Capa | Archivos |
+|---|---|
+| Entidades | `Usuario.cs`; DTOs `LoginDto`, `RegistroDto` (sin rol), `TokenDto` (token + expiracion), `UsuarioDto`, `PerfilDto` |
+| Datos | `IUsuarioRepositorio` / `UsuarioRepositorio` (buscar por correo, agregar, guardar); `DbSet<Usuario>` en `VeterinariaContext` |
+| Negocio | `IAutenticacionServicio` / `AutenticacionServicio` (BCrypt, rol por defecto, genera el JWT, login devuelve `null` si falla); `Seguridad/Roles.cs`, `Seguridad/JwtOpciones.cs`, `Seguridad/ClaimsToken.cs`; mapeos de `Usuario` en el `MappingProfile` |
+| Api | `AuthController` (registro, login, perfil); `[Authorize]` en los controladores; `Program.cs` con `AddAuthentication().AddJwtBearer(...)` y `UseAuthentication()` antes de `UseAuthorization()`; `OpenApi/BearerSecuritySchemeTransformer.cs` (boton Authorize de Swagger) |
+
+- Claims del token: `sub` (id del usuario), `email`, `rol` y `jti` (id unico del token).
+- Se valida emisor, audiencia, vencimiento (`ClockSkew = 0`) y firma HMAC-SHA256.
+- `appsettings.json` solo tiene `Emisor`, `Audiencia` y `MinutosExpiracion`; `Jwt:Clave` esta vacia y se carga desde user-secrets.
+  Si falta o tiene menos de 32 caracteres la API no arranca.
+- El login responde `401` igual (y en el mismo tiempo) si el correo no existe o si la clave es incorrecta.
+
+### Probar en Swagger
+
+1. `POST /api/auth/login` con un usuario de prueba y copia el valor de `token`.
+2. Boton **Authorize** -> pega el token (sin escribir `Bearer`) -> Authorize.
+3. Prueba los endpoints; para cambiar de rol, Logout y repite con otro usuario.
+
+Todas las pruebas (200, 201, 204, 400, 401, 403, 404 y 409) estan en `Veterinaria.Api/Veterinaria.Api.http`.
