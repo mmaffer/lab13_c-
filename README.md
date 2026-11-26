@@ -1,4 +1,4 @@
-# Veterinaria API - Laboratorios S13 y S14 (API en capas con DTOs, AutoMapper y autenticacion JWT)
+# Veterinaria API - Laboratorios S13, S14 y S15 (API en capas, JWT, microservicios con API Gateway Ocelot)
 
 Web API REST en capas con ASP.NET Core (.NET 10), Entity Framework Core 10 y PostgreSQL.
 La API solo expone DTOs; la conversion entidad <-> DTO se hace con AutoMapper.
@@ -180,3 +180,77 @@ Publico = no exige token. Autenticado = cualquier token valido. Rol = exige un r
 3. Prueba los endpoints; para cambiar de rol, Logout y repite con otro usuario.
 
 Todas las pruebas (200, 201, 204, 400, 401, 403, 404 y 409) estan en `Veterinaria.Api/Veterinaria.Api.http`.
+
+---
+
+# Laboratorio S15 - Microservicios con API Gateway (Ocelot)
+
+## 10. Arquitectura
+
+```
+Cliente ──► GatewayApi (Ocelot, :5100)  ──►  Veterinaria.Api   (:5080)  API en capas S14 + PostgreSQL
+                valida el JWT           └─►  Veterinaria.Citas (:5081)  microservicio 2, datos en memoria
+```
+
+| Servicio | Puerto local | Que hace |
+|---|---|---|
+| `GatewayApi` | 5100 | Unico punto de entrada. Enruta con Ocelot (`ocelot.json`) y valida el JWT en las rutas protegidas |
+| `Veterinaria.Api` | 5080 | API de la S14 sin cambios: propietarios, mascotas, usuarios y roles (PostgreSQL) |
+| `Veterinaria.Citas` | 5081 | Agenda de citas de las mascotas: `GET /api/citas` (filtros `idMascota`, `estado`) y `GET /api/citas/{id}`. Datos en memoria, exige token en todo |
+
+Los servicios no comparten base de datos ni clases. Los tres validan el JWT con la misma clave, emisor (`Veterinaria.Api`)
+y audiencia (`Veterinaria.Clientes`); el rol lo sigue exigiendo la API.
+
+## 11. Tabla de rutas (ocelot.json)
+
+| Upstream (cliente -> gateway) | Metodo | Downstream (gateway -> servicio) | Token en el gateway |
+|---|---|---|---|
+| `/gateway/auth/{everything}` | POST | localhost:5080 `/api/auth/{everything}` | No |
+| `/gateway/auth/perfil` | GET | localhost:5080 `/api/auth/perfil` | Si |
+| `/gateway/propietarios{everything}` | GET | localhost:5080 `/api/propietarios{everything}` | No (la API exige estar autenticado) |
+| `/gateway/propietarios{everything}` | POST, PUT, DELETE | localhost:5080 `/api/propietarios{everything}` | Si |
+| `/gateway/mascotas{everything}` | GET | localhost:5080 `/api/mascotas{everything}` | No (la API exige estar autenticado) |
+| `/gateway/mascotas{everything}` | POST, PUT, DELETE | localhost:5080 `/api/mascotas{everything}` | Si |
+| `/gateway/citas{everything}` | GET | localhost:5081 `/api/citas{everything}` | Si |
+
+En la nube se usa `GatewayApi/ocelot.Production.json`: mismos upstream, downstream `https` en el puerto 443 con los hosts
+publicos de Render, y `BaseUrl` con la direccion publica del gateway.
+
+## 12. Ejecutar en local
+
+```powershell
+# Misma clave JWT en los tres proyectos (se copia la de Veterinaria.Api)
+$clave = ((dotnet user-secrets list --project Veterinaria.Api) | Select-String '^Jwt:Clave = ').Line -replace '^Jwt:Clave = ',''
+dotnet user-secrets set "Jwt:Clave" $clave --project Veterinaria.Citas
+dotnet user-secrets set "Jwt:Clave" $clave --project GatewayApi
+
+dotnet build
+
+# Una terminal por servicio
+dotnet run --project Veterinaria.Api --launch-profile http
+dotnet run --project Veterinaria.Citas
+dotnet run --project GatewayApi
+```
+
+Pruebas por el gateway (200, 201, 204, 401, 403, 404 y 502): `GatewayApi/GatewayApi.http`.
+
+## 13. Despliegue en la nube (gratis)
+
+| Pieza | Proveedor | Por que |
+|---|---|---|
+| Base de datos | **Neon** (PostgreSQL serverless, plan Free) | Ya usamos PostgreSQL desde la S13: no hay que cambiar el proveedor de EF Core (Npgsql). No vence (a diferencia del Postgres gratis de Render, que expira a los 30 dias) y no pide tarjeta |
+| Gateway, API y Citas | **Render** (Web Service, plan Free, Docker) | Admite ASP.NET Core 10 mediante Docker, HTTPS incluido, despliegue desde GitHub y variables de entorno para los secretos. Contra: el servicio se duerme tras 15 min sin uso y el primer request tarda ~1 min |
+
+Alternativas evaluadas: Azure App Service F1 (60 min de CPU al dia y pide tarjeta para la cuenta), Railway (solo credito de prueba),
+Fly.io (pide tarjeta), Supabase (PostgreSQL gratis, pero pausa el proyecto tras una semana sin uso).
+
+Pasos:
+
+1. **Neon:** crear un proyecto, copiar la URL de conexion y cargar el script:
+   `& "C:\Program Files\PostgreSQL\18\bin\psql.exe" "<URL de Neon>" -f db/nube.sql`
+2. **Render:** New -> Blueprint -> este repositorio (`render.yaml` crea `vet-api-omar`, `vet-citas-omar` y `vet-gateway-omar`).
+3. Variables de entorno en Render (nunca en el repo):
+   - los tres servicios: `Jwt__Clave` = la misma clave de 32+ caracteres;
+   - `vet-api-omar`: `ConnectionStrings__Veterinaria` = `Host=<host de Neon>;Database=neondb;Username=<usuario>;Password=<clave>;SSL Mode=Require`.
+4. Si Render asigna otros nombres de host, actualizar `GatewayApi/ocelot.Production.json` y volver a desplegar el gateway.
+5. Probar con `GatewayApi/GatewayApi.http` cambiando `@gw` a la direccion publica del gateway.

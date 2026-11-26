@@ -1,0 +1,109 @@
+# ==========================================================================================
+# S15 - Pruebas POR EL GATEWAY (el cliente solo conoce esta direccion).
+# Local: http://localhost:5100   |   Nube: https://vet-gateway-omar.onrender.com
+# Ejecuta primero los logins: las variables de token toman el valor de cada respuesta.
+# ==========================================================================================
+@gw = http://localhost:5100
+# @gw = https://vet-gateway-omar.onrender.com
+
+### 200 - Login Recepcionista (ruta publica)
+# @name loginRecepcion
+POST {{gw}}/gateway/auth/login
+Content-Type: application/json
+
+{ "correo": "recepcion@veterinaria.pe", "clave": "Recepcion2026!" }
+
+### 200 - Login Asistente
+# @name loginAsistente
+POST {{gw}}/gateway/auth/login
+Content-Type: application/json
+
+{ "correo": "asistente@veterinaria.pe", "clave": "Asistente2026!" }
+
+@tokenRecepcion = {{loginRecepcion.response.body.$.token}}
+@tokenAsistente = {{loginAsistente.response.body.$.token}}
+
+### 201 - Registro (ruta publica)
+POST {{gw}}/gateway/auth/registro
+Content-Type: application/json
+
+{ "correo": "gateway.s15@veterinaria.pe", "clave": "Gateway2026!" }
+
+### 200 - Perfil (el gateway exige token)
+GET {{gw}}/gateway/auth/perfil
+Authorization: Bearer {{tokenRecepcion}}
+
+### 200 - GET propietarios (ruta publica en el gateway; la API exige estar autenticado)
+GET {{gw}}/gateway/propietarios
+Authorization: Bearer {{tokenAsistente}}
+
+### 200 - GET mascotas con filtros (el query string pasa por {everything})
+GET {{gw}}/gateway/mascotas?especie=perro&activo=true
+Authorization: Bearer {{tokenAsistente}}
+
+### 401 - GET propietarios sin token: el gateway lo deja pasar, la API responde 401
+GET {{gw}}/gateway/propietarios
+
+### 404 - Propietario inexistente
+GET {{gw}}/gateway/propietarios/9999
+Authorization: Bearer {{tokenAsistente}}
+
+### 201 - Crear propietario (escritura: el gateway exige token y la API el rol Recepcionista)
+# @name crearPropietario
+POST {{gw}}/gateway/propietarios
+Authorization: Bearer {{tokenRecepcion}}
+Content-Type: application/json
+
+{
+  "nombres": "Diego",
+  "apellidos": "Campos Vera",
+  "documento": "48123690",
+  "telefono": "955444333",
+  "email": "diego.campos@example.com",
+  "direccion": "Av. Arequipa 1500, Lince"
+}
+
+### 204 - Eliminar el propietario recien creado (no tiene mascotas)
+DELETE {{gw}}/gateway/propietarios/{{crearPropietario.response.body.$.idPropietario}}
+Authorization: Bearer {{tokenRecepcion}}
+
+### 401 - Escritura sin token: lo rechaza el GATEWAY (no llega a la API)
+POST {{gw}}/gateway/propietarios
+Content-Type: application/json
+
+{ "nombres": "Sin", "apellidos": "Token", "documento": "40000002" }
+
+### 403 - Asistente intenta crear un propietario: el gateway acepta el token, la API exige el rol
+POST {{gw}}/gateway/propietarios
+Authorization: Bearer {{tokenAsistente}}
+Content-Type: application/json
+
+{ "nombres": "Prueba", "apellidos": "Sin Permiso", "documento": "40000001" }
+
+### ===== MICROSERVICIO 2: CITAS =====
+
+### 200 - Lista de citas por el gateway
+GET {{gw}}/gateway/citas
+Authorization: Bearer {{tokenAsistente}}
+
+### 200 - Citas de una mascota (filtro)
+GET {{gw}}/gateway/citas?idMascota=1
+Authorization: Bearer {{tokenAsistente}}
+
+### 200 - Cita por id
+GET {{gw}}/gateway/citas/3
+Authorization: Bearer {{tokenAsistente}}
+
+### 404 - Cita inexistente
+GET {{gw}}/gateway/citas/99
+Authorization: Bearer {{tokenAsistente}}
+
+### 401 - Citas sin token: lo rechaza el gateway
+GET {{gw}}/gateway/citas
+
+### 502 - Deten Veterinaria.Citas (Ctrl+C en su terminal) y repite: el gateway responde 502 Bad Gateway
+GET {{gw}}/gateway/citas
+Authorization: Bearer {{tokenAsistente}}
+
+### 401 - Llamada DIRECTA al microservicio 2 sin token (sin pasar por el gateway)
+GET http://localhost:5081/api/citas

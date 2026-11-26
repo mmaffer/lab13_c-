@@ -1,0 +1,34 @@
+# Blueprint de Render (plan gratuito): crea los 3 servicios desde este repositorio.
+# Los secretos (sync: false) se escriben en el panel de Render; NUNCA en el repositorio.
+services:
+  - type: web
+    name: vet-api-omar
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Veterinaria.Api/Dockerfile
+    dockerContext: .
+    envVars:
+      - key: ConnectionStrings__Veterinaria
+        sync: false
+      - key: Jwt__Clave
+        sync: false
+
+  - type: web
+    name: vet-citas-omar
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Veterinaria.Citas/Dockerfile
+    dockerContext: ./Veterinaria.Citas
+    envVars:
+      - key: Jwt__Clave
+        sync: false
+
+  - type: web
+    name: vet-gateway-omar
+    runtime: docker
+    plan: free
+    dockerfilePath: ./GatewayApi/Dockerfile
+    dockerContext: ./GatewayApi
+    envVars:
+      - key: Jwt__Clave
+        sync: false
