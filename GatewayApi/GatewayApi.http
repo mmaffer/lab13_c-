@@ -1,10 +1,10 @@
 # ==========================================================================================
 # S15 - Pruebas POR EL GATEWAY (el cliente solo conoce esta direccion).
-# Local: http://localhost:5100   |   Nube: https://vet-gateway-omar.onrender.com
+# Local: http://localhost:5100   |   Nube: https://vet-gateway-mafer.onrender.com
 # Ejecuta primero los logins: las variables de token toman el valor de cada respuesta.
 # ==========================================================================================
 @gw = http://localhost:5100
-# @gw = https://vet-gateway-omar.onrender.com
+# @gw = https://vet-gateway-mafer.onrender.com
 
 ### 200 - Login Recepcionista (ruta publica)
 # @name loginRecepcion

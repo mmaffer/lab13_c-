@@ -2,7 +2,7 @@
 # Los secretos (sync: false) se escriben en el panel de Render; NUNCA en el repositorio.
 services:
   - type: web
-    name: vet-api-omar
+    name: vet-api-mafer
     runtime: docker
     plan: free
     dockerfilePath: ./Veterinaria.Api/Dockerfile
@@ -14,7 +14,7 @@ services:
         sync: false
 
   - type: web
-    name: vet-citas-omar
+    name: vet-citas-mafer
     runtime: docker
     plan: free
     dockerfilePath: ./Veterinaria.Citas/Dockerfile
@@ -24,7 +24,7 @@ services:
         sync: false
 
   - type: web
-    name: vet-gateway-omar
+    name: vet-gateway-mafer
     runtime: docker
     plan: free
     dockerfilePath: ./GatewayApi/Dockerfile

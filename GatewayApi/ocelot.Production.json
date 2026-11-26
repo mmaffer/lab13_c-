@@ -8,7 +8,7 @@
       "DownstreamScheme": "https",
       "DownstreamHostAndPorts": [
         {
-          "Host": "vet-api-omar.onrender.com",
+          "Host": "vet-api-mafer.onrender.com",
           "Port": 443
         }
       ],
@@ -22,7 +22,7 @@
       "DownstreamScheme": "https",
       "DownstreamHostAndPorts": [
         {
-          "Host": "vet-api-omar.onrender.com",
+          "Host": "vet-api-mafer.onrender.com",
           "Port": 443
         }
       ],
@@ -42,7 +42,7 @@
       "DownstreamScheme": "https",
       "DownstreamHostAndPorts": [
         {
-          "Host": "vet-api-omar.onrender.com",
+          "Host": "vet-api-mafer.onrender.com",
           "Port": 443
         }
       ],
@@ -58,7 +58,7 @@
       "DownstreamScheme": "https",
       "DownstreamHostAndPorts": [
         {
-          "Host": "vet-api-omar.onrender.com",
+          "Host": "vet-api-mafer.onrender.com",
           "Port": 443
         }
       ],
@@ -78,7 +78,7 @@
       "DownstreamScheme": "https",
       "DownstreamHostAndPorts": [
         {
-          "Host": "vet-api-omar.onrender.com",
+          "Host": "vet-api-mafer.onrender.com",
           "Port": 443
         }
       ],
@@ -94,7 +94,7 @@
       "DownstreamScheme": "https",
       "DownstreamHostAndPorts": [
         {
-          "Host": "vet-api-omar.onrender.com",
+          "Host": "vet-api-mafer.onrender.com",
           "Port": 443
         }
       ],
@@ -114,7 +114,7 @@
       "DownstreamScheme": "https",
       "DownstreamHostAndPorts": [
         {
-          "Host": "vet-citas-omar.onrender.com",
+          "Host": "vet-citas-mafer.onrender.com",
           "Port": 443
         }
       ],
@@ -128,6 +128,6 @@
     }
   ],
   "GlobalConfiguration": {
-    "BaseUrl": "https://vet-gateway-omar.onrender.com"
+    "BaseUrl": "https://vet-gateway-mafer.onrender.com"
   }
 }
