@@ -5,6 +5,7 @@ services:
     name: vet-api-mafer
     runtime: docker
     plan: free
+    region: ohio
     dockerfilePath: ./Veterinaria.Api/Dockerfile
     dockerContext: .
     envVars:
@@ -17,6 +18,7 @@ services:
     name: vet-citas-mafer
     runtime: docker
     plan: free
+    region: ohio
     dockerfilePath: ./Veterinaria.Citas/Dockerfile
     dockerContext: ./Veterinaria.Citas
     envVars:
@@ -27,6 +29,7 @@ services:
     name: vet-gateway-mafer
     runtime: docker
     plan: free
+    region: ohio
     dockerfilePath: ./GatewayApi/Dockerfile
     dockerContext: ./GatewayApi
     envVars:

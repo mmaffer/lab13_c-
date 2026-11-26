@@ -248,6 +248,8 @@ Pasos:
 
 1. **Neon:** crear un proyecto, copiar la URL de conexion y cargar el script:
    `& "C:\Program Files\PostgreSQL\18\bin\psql.exe" "<URL de Neon>" -f db/nube.sql`
+   (si la red bloquea el puerto 5432, pegar el contenido de `db/tablas.sql` y `db/usuarios.sql`, sin las lineas que
+   empiezan con `\`, en el **SQL Editor** de Neon y pulsar Run)
 2. **Render:** New -> Blueprint -> este repositorio (`render.yaml` crea `vet-api-mafer`, `vet-citas-mafer` y `vet-gateway-mafer`).
 3. Variables de entorno en Render (nunca en el repo):
    - los tres servicios: `Jwt__Clave` = la misma clave de 32+ caracteres;

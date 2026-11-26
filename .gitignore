@@ -7,3 +7,7 @@ obj/
 appsettings.*.local.json
 secrets.json
 CLAUDE.md
+
+# Informes de laboratorio (no van al repositorio)
+*.docx
+Claude outputs/
